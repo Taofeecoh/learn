@@ -1,4 +1,0 @@
-##
-- Subquery
-- CTE
-- Window functions
