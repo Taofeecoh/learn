@@ -197,22 +197,29 @@ Think of the Driver as the coordinator of the application. It does not process l
 
 - TaskScheduler: Takes a set of runnable tasks for a single stage from DAGScheduler, negotiates slots with active executors, tracks task retries upon failure, and accounts for data locality (preferring to schedule tasks on nodes that already hold the target data).
 
-    - BlockManagerMaster & MapOutputTracker: Tracks where cached RDD/DataFrame blocks live in memory/disk across executors and maintains a directory of shuffle map output locations so downstream reduce tasks know which nodes to fetch shuffle blocks from.
-- Deployment Modes: Client vs. Cluster
+- BlockManagerMaster & MapOutputTracker: Tracks where cached RDD/DataFrame blocks live in memory/disk across executors and maintains a directory of shuffle map output locations so downstream reduce tasks know which nodes to fetch shuffle blocks from.
+
+### Deployment Modes: Client vs. Cluster
+- `Client Mode:` The Driver runs on the machine where you invoked spark-submit (e.g., your laptop, an Airflow worker container, or an edge node). If that host disconnects or runs out of memory, the entire Spark job dies.
+
+- `Cluster Mode:` The Cluster Manager launches the Driver inside a container or pod on one of the cluster's Worker Nodes. This keeps the Driver physically close to the executors on the internal cluster network and decouples job survival from your submitting client.
+
+
+### Key Production Failure Modes
+- `Driver OutOfMemory (OOM):` Triggered by .collect(), .toPandas(), broadcasting an oversized table (spark.sql.autoBroadcastJoinThreshold), or accumulating massive Python objects in driver memory.
+
+- `PySpark Serialization Overhead:` In PySpark, the Driver runs a JVM alongside a local Python process connected via Py4J. Shipping large closures or broadcast variables requires pickling and deserializing across the JVM boundary.
+
+
+- The Cluster Manager (The Resource Broker)
     -
-    - Client Mode: The Driver runs on the machine where you invoked spark-submit (e.g., your laptop, an Airflow worker container, or an edge node). If that host disconnects or runs out of memory, the entire Spark job dies.
-Cluster Mode: The Cluster Manager launches the Driver inside a container or pod on one of the cluster's Worker Nodes. This keeps the Driver physically close to the executors on the internal cluster network and decouples job survival from your submitting client.
-Key Production Failure Modes
-Driver OutOfMemory (OOM): Triggered by .collect(), .toPandas(), broadcasting an oversized table (spark.sql.autoBroadcastJoinThreshold), or accumulating massive Python objects in driver memory.
-PySpark Serialization Overhead: In PySpark, the Driver runs a JVM alongside a local Python process connected via Py4J. Shipping large closures or broadcast variables requires pickling and deserializing across the JVM boundary.
+    The Cluster Manager is an external resource scheduler agnostic to Spark's internal query logic. It knows nothing about DataFrames, stages, or partitions; its sole responsibility is allocating physical CPU and memory containers to applications and monitoring container health.
+### Supported Backends
+- `Kubernetes:` The modern cloud-native standard. The Driver communicates directly with the Kubernetes API server to request Executor Pods, mounting secrets, ConfigMaps, and ephemeral storage volumes per pod.
 
+- `YARN (Yet Another Resource Negotiator):` Common in legacy Hadoop ecosystems. The Driver registers an ApplicationMaster with the YARN ResourceManager, which negotiates containers from NodeManagers.
 
-The Cluster Manager (The Resource Broker)
-The Cluster Manager is an external resource scheduler agnostic to Spark's internal query logic. It knows nothing about DataFrames, stages, or partitions; its sole responsibility is allocating physical CPU and memory containers to applications and monitoring container health.
-Supported Backends
-Kubernetes: The modern cloud-native standard. The Driver communicates directly with the Kubernetes API server to request Executor Pods, mounting secrets, ConfigMaps, and ephemeral storage volumes per pod.
-YARN (Yet Another Resource Negotiator): Common in legacy Hadoop ecosystems. The Driver registers an ApplicationMaster with the YARN ResourceManager, which negotiates containers from NodeManagers.
-Spark Standalone: Spark's built-in lightweight master/worker daemon setup; fast to deploy for dedicated clusters, with simpler queuing and multi-tenancy controls than Kubernetes or YARN.
+- `Spark Standalone:` Spark's built-in lightweight master/worker daemon setup; fast to deploy for dedicated clusters, with simpler queuing and multi-tenancy controls than Kubernetes or YARN.
 The Worker Node (The Compute Host)
 A Worker Node is an underlying physical server, virtual machine (e.g., AWS EC2 instance), or Kubernetes node providing raw hardware resources: CPU cores, system RAM, network interface bandwidth, and local NVMe/SSD scratch disks.
 Hardware Isolation: A single Worker Node can host multiple Executors that either belong to the same Spark application or shared across completely different applications running on the cluster.
