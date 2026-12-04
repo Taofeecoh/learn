@@ -236,14 +236,22 @@ Think of the Driver as the coordinator of the application. It does not process l
     An Executor is a dedicated JVM process launched on a Worker Node for the lifetime of a single Spark application. Executors are never shared across different Spark applications, ensuring process-level isolation.
 
 ### Inside an Executor's Architecture
-Thread Pool (CPU Cores): When you configure spark.executor.cores=5, Spark grants that Executor 5 execution slots. It runs up to 5 Tasks concurrently as threads inside the same JVM process.
-Unified Memory Management: Inside the JVM heap (spark.executor.memory), Spark divides usable memory dynamically between two pools:
-Execution Memory: Used for active computation like hash joins, aggregations, sorting, and shuffle buffers.
-Storage Memory: Used for cached DataFrames/RDDs (df.cache() / df.persist()) and broadcast variables.
+
+- `Thread Pool (CPU Cores):` When you configure spark.executor.cores=5, Spark grants that Executor 5 execution slots. It runs up to 5 Tasks concurrently as threads inside the same JVM process.
+
+- `Unified Memory Management:` Inside the JVM heap (spark.executor.memory), Spark divides usable memory dynamically between two pools:
+
+    - `Execution Memory:` Used for active computation like hash joins, aggregations, sorting, and shuffle buffers.
+
+    -` Storage Memory:` Used for cached DataFrames/RDDs (df.cache() / df.persist()) and broadcast variables.
+
 Because Spark uses a Unified Memory Manager, Execution can borrow idle space from Storage (and vice versa), though Execution can evict cached Storage blocks to disk if a shuffle needs room.
-Off-Heap & Overhead Memory: Outside the JVM heap sits spark.executor.memoryOverhead (and optional explicit off-heap memory), used for native memory allocations, Netty shuffle network buffers, JVM thread stacks, and Python worker processes in PySpark.
-BlockManager: Manages local cache blocks and serves shuffle files over Netty to other executors when requested during reduce stages.
-Sizing Trade-Offs ("Fat" vs. "Tiny" Executors)
+
+-` Off-Heap & Overhead Memory:` Outside the JVM heap sits spark.executor.memoryOverhead (and optional explicit off-heap memory), used for native memory allocations, Netty shuffle network buffers, JVM thread stacks, and Python worker processes in PySpark.
+
+- `BlockManager:` Manages local cache blocks and serves shuffle files over Netty to other executors when requested during reduce stages.
+
+### Sizing Trade-Offs ("Fat" vs. "Tiny" Executors)
 Tiny Executors (e.g., 1 core, 4 GB RAM): Lose the ability to share broadcast variables across multiple concurrent tasks on the same JVM and create excessive JVM overhead per node.
 Fat Executors (e.g., 32 cores, 128 GB RAM): Suffer from long JVM Garbage Collection (GC) stop-the-world pauses and HDFS/S3 I/O thread contention.
 Sweet Spot: Typically 4 to 5 cores per executor, dividing remaining node RAM evenly after reserving ~1 core and 1–2 GB RAM for the OS and cluster daemons.
