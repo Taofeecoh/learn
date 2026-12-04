@@ -252,12 +252,18 @@ Because Spark uses a Unified Memory Manager, Execution can borrow idle space fro
 - `BlockManager:` Manages local cache blocks and serves shuffle files over Netty to other executors when requested during reduce stages.
 
 ### Sizing Trade-Offs ("Fat" vs. "Tiny" Executors)
-Tiny Executors (e.g., 1 core, 4 GB RAM): Lose the ability to share broadcast variables across multiple concurrent tasks on the same JVM and create excessive JVM overhead per node.
-Fat Executors (e.g., 32 cores, 128 GB RAM): Suffer from long JVM Garbage Collection (GC) stop-the-world pauses and HDFS/S3 I/O thread contention.
-Sweet Spot: Typically 4 to 5 cores per executor, dividing remaining node RAM evenly after reserving ~1 core and 1–2 GB RAM for the OS and cluster daemons.
-The Partition (The Unit of Data Parallelism)
-A Partition is an immutable, logical subset of rows in a distributed dataset (RDD, DataFrame, or Dataset) stored on one node at a given moment. Partitions are the fundamental mechanism enabling data parallelism.
-How Partition Counts Are Determined
+
+- `Tiny Executors (e.g., 1 core, 4 GB RAM):` Lose the ability to share broadcast variables across multiple concurrent tasks on the same JVM and create excessive JVM overhead per node.
+
+- `Fat Executors (e.g., 32 cores, 128 GB RAM):` Suffer from long JVM Garbage Collection (GC) stop-the-world pauses and HDFS/S3 I/O thread contention.
+
+- `Sweet Spot:` Typically 4 to 5 cores per executor, dividing remaining node RAM evenly after reserving ~1 core and 1–2 GB RAM for the OS and cluster daemons.
+
+- The Partition (The Unit of Data Parallelism)
+    - 
+    A Partition is an immutable, logical subset of rows in a distributed dataset (RDD, DataFrame, or Dataset) stored on one node at a given moment. Partitions are the fundamental mechanism enabling data parallelism.
+
+### How Partition Counts Are Determined
 At Read Time: Controlled by input file splits and spark.sql.files.maxPartitionBytes (default 128 MB). Reading a 1.28 GB Parquet dataset typically produces ~10 initial partitions.
 After a Shuffle: Controlled by spark.sql.shuffle.partitions (default 200) unless Adaptive Query Execution (AQE) dynamically coalesces small post-shuffle partitions or splits skewed ones at runtime.
 Explicitly: Changed via .repartition(n) (triggers a full network shuffle to evenly redistribute rows) or .coalesce(n) (merges existing partitions on the same nodes without a full shuffle, used only to reduce partition count).
