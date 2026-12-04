@@ -220,14 +220,22 @@ Think of the Driver as the coordinator of the application. It does not process l
 - `YARN (Yet Another Resource Negotiator):` Common in legacy Hadoop ecosystems. The Driver registers an ApplicationMaster with the YARN ResourceManager, which negotiates containers from NodeManagers.
 
 - `Spark Standalone:` Spark's built-in lightweight master/worker daemon setup; fast to deploy for dedicated clusters, with simpler queuing and multi-tenancy controls than Kubernetes or YARN.
-The Worker Node (The Compute Host)
-A Worker Node is an underlying physical server, virtual machine (e.g., AWS EC2 instance), or Kubernetes node providing raw hardware resources: CPU cores, system RAM, network interface bandwidth, and local NVMe/SSD scratch disks.
-Hardware Isolation: A single Worker Node can host multiple Executors that either belong to the same Spark application or shared across completely different applications running on the cluster.
-Local Scratch Disk Importance: Even though Spark is famous for in-memory processing, Worker Node local disks are critical. During wide shuffles, executors write sorted shuffle map files and index files to spark.local.dir on the Worker Node's local disk, and spill intermediate sort/aggregation buffers to disk when execution memory fills up.
-Common Bottlenecks: Running out of local disk space (No space left on device) during massive shuffles, or EBS network throttling when cloud instances lack local NVMe scratch storage.
-The Executor (The Distributed Worker Process)
-An Executor is a dedicated JVM process launched on a Worker Node for the lifetime of a single Spark application. Executors are never shared across different Spark applications, ensuring process-level isolation.
-Inside an Executor's Architecture
+
+- The Worker Node (The Compute Host)
+    -
+    A Worker Node is an underlying physical server, virtual machine (e.g., AWS EC2 instance), or Kubernetes node providing raw hardware resources: CPU cores, system RAM, network interface bandwidth, and local NVMe/SSD scratch disks.
+
+- `Hardware Isolation:` A single Worker Node can host multiple Executors that either belong to the same Spark application or shared across completely different applications running on the cluster.
+
+- `Local Scratch Disk Importance:` Even though Spark is famous for in-memory processing, Worker Node local disks are critical. During wide shuffles, executors write sorted shuffle map files and index files to spark.local.dir on the Worker Node's local disk, and spill intermediate sort/aggregation buffers to disk when execution memory fills up.
+
+- `Common Bottlenecks:` Running out of local disk space (No space left on device) during massive shuffles, or EBS network throttling when cloud instances lack local NVMe scratch storage.
+
+- The Executor (The Distributed Worker Process)
+    - 
+    An Executor is a dedicated JVM process launched on a Worker Node for the lifetime of a single Spark application. Executors are never shared across different Spark applications, ensuring process-level isolation.
+
+### Inside an Executor's Architecture
 Thread Pool (CPU Cores): When you configure spark.executor.cores=5, Spark grants that Executor 5 execution slots. It runs up to 5 Tasks concurrently as threads inside the same JVM process.
 Unified Memory Management: Inside the JVM heap (spark.executor.memory), Spark divides usable memory dynamically between two pools:
 Execution Memory: Used for active computation like hash joins, aggregations, sorting, and shuffle buffers.
