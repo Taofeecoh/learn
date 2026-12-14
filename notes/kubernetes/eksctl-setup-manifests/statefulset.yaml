@@ -1,0 +1,92 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: staging
+  labels:
+    app: postgres
+    env: test
+    component: database
+    managed_by: eksctl
+
+spec:
+  ports:
+  - port: 5432
+    targetPort: 5435
+    name: postgres-port
+  clusterIP: None
+  selector:
+    app: postgres
+
+
+---
+
+
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres-statefulset
+  namespace: staging
+  labels:
+    app: postgres
+    env: staging
+
+spec:
+  selector:
+    matchLabels:
+      app: postgres
+  serviceName: postgres
+  replicas: 3
+  minReadySeconds: 10
+
+  # pod level specifications
+  template:
+    metadata:
+      name: postgres
+      namespace: staging
+      labels:
+        app: postgres
+        env: dev
+        component: database
+        managed_by: eksctl
+    spec:
+      terminationGracePeriodSeconds: 10
+      containers:
+        - name: postgres
+          image: postgres:18
+          ports:
+          - containerPort: 5432
+            name: postgres-db
+          env:
+            - name: PGDATA
+              value: "/data/pgdata"
+
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: dbcreds
+                  key: username
+                  optional: false
+
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dbcreds
+                  key: password
+            
+            - name: POSTGRES_DB
+              value: "demodb"
+
+          volumeMounts:
+          - name: data
+            mountPath: /data
+
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      storageClassName: "gp2"
+      resources:
+        requests:
+          storage: 50Mi

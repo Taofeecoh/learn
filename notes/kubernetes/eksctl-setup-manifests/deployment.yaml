@@ -1,0 +1,66 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: deployment-pvc
+  namespace: staging
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: "gp2"
+  resources:
+    requests:
+      storage: 100Mi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pg-deployment
+  namespace: staging
+  labels:
+    app: postgres
+    env: test
+spec:
+  replicas: 3
+  minReadySeconds: 10
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+        env: test
+        component: database
+    spec:
+      terminationGracePeriodSeconds: 30
+      volumes:
+        - name: pod-volume
+          persistentVolumeClaim:
+            claimName: deployment-pvc
+      containers:
+        - name: postgres-con
+          image: postgres:18
+          ports:
+            - containerPort: 5432
+              name: postgres-db
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: dbcreds
+                  key: username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dbcreds
+                  key: password
+            - name: POSTGRES_DB
+              value: demodb
+          volumeMounts:
+            - name: pod-volume
+              mountPath: /var/lib/postgresql
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "$(POSTGRES_USER)", "-d", "demodb"]
+            initialDelaySeconds: 10
+            periodSeconds: 5
