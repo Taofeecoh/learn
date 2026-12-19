@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: podman-app
+  namespace: podev
+spec:
+  restartPolicy: OnFailure
+  containers:
+    - name: app
+      image: taofeecoh/podman:v1
