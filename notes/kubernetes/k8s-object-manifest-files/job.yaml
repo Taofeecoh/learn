@@ -1,0 +1,12 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: podman-app
+  namespace: podev
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: app
+          image: taofeecoh/podman:v1
