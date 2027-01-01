@@ -1,5 +1,5 @@
 
-![alt text](image.png)
+![alt text](../../asset/aws1.png)
 
 ## Overview
 - IP Address
